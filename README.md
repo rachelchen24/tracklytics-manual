@@ -36,3 +36,11 @@ Permissions are set to "UW", so if you are grading with a @cs.uw.edu email, you 
 - `tree_predictor.py`: predicts future champions using a RandomForestClassifier
 - `visualizer.py`: creates and saves EDA plots
 - `testing.py`: checks for missing values in the files
+
+## Web App
+
+Also needs `flask` and `unidecode`. Run `python app.py`, then open `http://127.0.0.1:5000`.
+
+## April Prototype
+
+`april-prototype/` is the first version, from April 2026, before the class project.

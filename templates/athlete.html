@@ -1,87 +1,858 @@
-{% extends "base.html" %}
-{% block title %}{{ a.name }}: stats, trajectory & forecast | Tracklytics{% endblock %}
-{% block description %}{{ a.name }} ({{ a.country_name }}): personal bests, world ranking, trajectory, championship record and 2027 forecast.{% endblock %}
+<!DOCTYPE html>
+<html lang="en">
 
-{% block content %}
-<div class="wrap">
-  <section class="ath-hero">
-    <div class="ath-top">
-      <div>
-        <div class="ath-photo">
-          {% if a.photo %}<img src="{{ a.photo }}" alt="{{ a.name }}">
-          {% else %}<span class="mono">{{ a.initials }}</span>{% endif %}
+<head>
+    <meta charset="UTF-8">
+    <title>{{ name }} | Tracklytics</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='style.css') }}">
+</head>
+
+<body>
+
+<div class="container">
+
+    <!-- =====================================================
+         ATHLETE HEADER
+    ====================================================== -->
+
+    <header class="header">
+
+        <div class="athlete-info">
+            <h1>{{ name }}</h1>
+
+            <p class="subtitle">
+                {{ country }} • {{ gender }} • Age {{ age }}
+            </p>
         </div>
-        {% if a.photo and a.photo_page %}
-        <div class="photo-credit">Photo: <a href="{{ a.photo_page }}" target="_blank" rel="noopener">{{ a.photo_credit or "Wikimedia Commons" }}</a>{% if a.photo_license %}, {{ a.photo_license }}{% endif %}</div>
-        {% endif %}
-      </div>
-      <div>
-        <div class="eyebrow">{{ a.gender }}'s {{ a.events[0].label if a.events else "" }}</div>
-        <h1 class="display ath-name" style="margin-top:8px">{{ a.name }}</h1>
-        <div class="ath-meta">
-          {% if a.country %}<a href="/country/{{ a.country }}"><span class="cc">{{ a.country }}</span> {{ a.country_name }}</a>{% endif %}
-          {% for t in a.teams.current %}<a class="team-chip" href="/teams/{{ t.slug }}"><span class="team-dot" style="{{ 'background:' ~ t.color if t.color }}"></span>{{ t.short }}</a>{% endfor %}
-          {% if a.teams.past %}<span class="small muted">Previously {% for t in a.teams.past %}<a href="/teams/{{ t.slug }}" style="text-decoration:underline;text-decoration-color:var(--line-strong)">{{ t.short }}</a>{% if t.years %} ({{ t.years }}){% endif %}{{ ", " if not loop.last }}{% endfor %}</span>{% endif %}
-          {% if a.age %}<span>Age {{ a.age }}{% if a.dob %} · born {{ a.dob }}{% endif %}</span>{% endif %}
-          {% if a.height %}<span>{{ "%.2f"|format(a.height) }} m tall</span>{% endif %}
-          {% if a.medals %}<span>{% for m in a.medals[:8] %}<span class="medal {{ 'g' if m.place == 1 else 's' if m.place == 2 else 'b' }}" title="{{ m.label }} {{ m.event }}: {{ m.place }}"></span> {% endfor %}{{ a.medals|length }} global medal{{ 's' if a.medals|length != 1 }}</span>{% endif %}
+
+    </header>
+
+
+    <!-- =====================================================
+         CURRENT RESULTS
+    ====================================================== -->
+
+    <section class="section">
+
+        <div class="section-header">
+
+            <h2>Current Results (2026)</h2>
+
+            <button id="results-compare-btn">
+                Compare To
+            </button>
+
         </div>
-        {% if a.description %}<div class="ath-desc">{{ a.description[0]|upper }}{{ a.description[1:] }}</div>{% endif %}
-        {% if a.bio %}
-        <div class="bio clamp" id="bio">
-          {% for p in a.bio %}<p>{{ p }}</p>{% endfor %}
-          <button class="more" id="bio-more">Read more</button>
-          <span class="src"> · From <a href="{{ a.wiki_url }}" target="_blank" rel="noopener">Wikipedia</a> (CC BY-SA)</span>
+
+
+        <!-- Search box for CURRENT RESULTS comparison -->
+
+        <div id="results-compare-box" style="display:none">
+
+            <input
+                id="results-compare-search"
+                placeholder="Search athlete..."
+                autocomplete="off">
+
+            <div id="results-search-results"></div>
+
         </div>
-        {% endif %}
-      </div>
-      <div class="ath-actions">
-        <a class="btn" href="/compare?a={{ a.slug }}" id="compare-btn">Compare</a>
-      </div>
+
+
+        <!-- Current Results table -->
+
+        <table>
+
+            <tr>
+                <th>Event</th>
+                <th>World Rank</th>
+                <th>PB</th>
+                <th>SB</th>
+            </tr>
+
+            {% for event in events %}
+
+            <tr>
+                <td>{{ event.event }}</td>
+                <td>#{{ event.world_rank }}</td>
+                <td>{{ event.pb }}</td>
+                <td>{{ event.sb }}</td>
+            </tr>
+
+            {% endfor %}
+
+        </table>
+
+
+        <!-- CURRENT RESULTS comparison -->
+
+        <div id="results-comparison" style="display:none">
+
+            <h2>Comparison</h2>
+
+            <table
+                id="results-comparison-table"
+                class="comparison-table">
+            </table>
+
+        </div>
+
+    </section>
+
+
+    <!-- =====================================================
+         ALL RESULTS
+    ====================================================== -->
+
+    <h2>All Results</h2>
+
+    <div class="marks-table">
+
+        <table>
+
+            <thead>
+                <tr>
+                    <th>Event</th>
+                    <th>Mark</th>
+                    <th>Place</th>
+                    <th>Date</th>
+                    <th>Venue</th>
+                </tr>
+            </thead>
+
+            <tbody>
+
+                {% for mark in marks.itertuples() %}
+
+                <tr>
+                    <td>{{ mark.discipline }}</td>
+                    <td>{{ mark.mark }}</td>
+                    <td>{{ mark.place }}</td>
+                    <td>{{ mark.date }}</td>
+                    <td>{{ mark.venue }}</td>
+                </tr>
+
+                {% endfor %}
+
+            </tbody>
+
+        </table>
+
     </div>
 
-    {% if a.events|length > 1 %}
-    <div class="event-tabs" role="tablist">
-      <div class="pills scroll">
-        {% for e in a.events %}
-        <button role="tab" data-i="{{ loop.index0 }}" data-slug="{{ e.slug }}">{{ e.label }}{% if e.world_rank %}<small>#{{ e.world_rank }}</small>{% endif %}</button>
-        {% endfor %}
-      </div>
-    </div>
-    {% endif %}
-  </section>
 
-  {% if not a.events %}
-  <section class="section"><p class="muted">No scored results in Olympic events yet.</p></section>
-  {% endif %}
+    <!-- =====================================================
+         PERFORMANCE
+    ====================================================== -->
 
-  <div id="event-root"></div>
+    <section class="section">
 
-  <section class="section" id="results">
-    <div class="section-head">
-      <div>
-        <div class="eyebrow">Every result</div>
-        <h2>Results</h2>
-      </div>
-    </div>
-    <div class="table-tools">
-      <select id="res-event" aria-label="Filter by event"></select>
-      <select id="res-year" aria-label="Filter by year"></select>
-      <span class="small muted" id="res-count"></span>
-    </div>
-    <div class="tbl-wrap">
-      <table class="data">
-        <thead><tr><th>Date</th><th>Event</th><th class="n">Mark</th><th class="n">Place</th><th class="n">Score</th><th>Meet</th></tr></thead>
-        <tbody id="res-body"></tbody>
-      </table>
-    </div>
-    <div class="more-row"><button class="btn ghost" id="res-more">Show all results</button></div>
-    <p class="tiny muted">Greyed results have no World Athletics score (for example, an athlete who pulled up and walked in). They're shown but left out of every rating.</p>
-  </section>
+        <h2>Performance</h2>
+
+        <div class="performance-graph">
+            {% for ev in nerdstats %}
+            <img
+                src="{{ url_for('static', filename=ev.graph) }}"
+                alt="Performance graph for {{ name }}"
+            >
+            {% endfor %}
+        </div>
+
+    </section>
+
+
+    <!-- =====================================================
+         NERDSTATS
+    ====================================================== -->
+
+    <section class="section">
+
+        <div class="section-header">
+
+            <h2>Nerdstats</h2>
+
+            <button id="nerdstats-compare-btn">
+                Compare To
+            </button>
+
+        </div>
+
+
+        <!-- Search box for NERDSTATS comparison -->
+
+        <div id="nerdstats-compare-box" style="display:none">
+
+            <input
+                id="nerdstats-compare-search"
+                placeholder="Search athlete..."
+                autocomplete="off">
+
+            <div id="nerdstats-search-results"></div>
+
+        </div>
+
+
+        <!-- Nerdstats table -->
+
+        <table>
+
+            <tr>
+                <th>Event</th>
+                <th>Avg Place</th>
+                <th>Avg Results Score</th>
+                <th>Variance in Place</th>
+                <th>Variance in Results Score</th>
+                <th>Predicted Next Mark</th>
+                <th>Predicted Next Place</th>
+                <th>Predicted Next Results Score</th>
+            </tr>
+
+            {% for stat in nerdstats %}
+
+            <tr>
+                <td>{{ stat.event }}</td>
+                <td>#{{ stat.avg_place }}</td>
+                <td>{{ stat.avg_result_score }}</td>
+                <td>{{ stat.var_place }}</td>
+                <td>{{ stat.var_resultscore }}</td>
+                <td>{{ stat.pred_mark }}</td>
+                <td>#{{ stat.pred_place }}</td>
+                <td>{{ stat.predict_rs }}</td>
+            </tr>
+
+            {% endfor %}
+
+        </table>
+
+
+        <!-- NERDSTATS comparison -->
+
+        <div id="nerdstats-comparison" style="display:none">
+
+            <h2>Comparison</h2>
+
+            <table
+                id="nerdstats-comparison-table"
+                class="comparison-table">
+            </table>
+
+        </div>
+
+    </section>
+
 </div>
-{% endblock %}
 
-{% block scripts %}
-<script>window.ATHLETE = {{ a|tojson }};</script>
-<script src="{{ url_for('static', filename='js/athlete.js') }}"></script>
-{% endblock %}
+
+<!-- =====================================================
+     DATA FOR JAVASCRIPT
+====================================================== -->
+
+<script>
+
+    const currentAthlete = {
+        name: {{ name|tojson }},
+        age: {{ age|tojson }},
+        country: {{ country|tojson }},
+        gender: {{ gender|tojson }},
+        events: {{ events|tojson }},
+        nerdstats: {{ nerdstats|tojson }}
+    };
+
+</script>
+
+
+<!-- =====================================================
+     COMPARISON JAVASCRIPT
+====================================================== -->
+
+<script>
+
+
+    /* =====================================================
+       CURRENT RESULTS COMPARISON
+    ====================================================== */
+
+    const resultsCompareBtn =
+        document.getElementById("results-compare-btn");
+
+    const resultsCompareBox =
+        document.getElementById("results-compare-box");
+
+    const resultsCompareSearch =
+        document.getElementById("results-compare-search");
+
+    const resultsSearchResults =
+        document.getElementById("results-search-results");
+
+
+    /*
+     * Open CURRENT RESULTS comparison search
+     */
+
+    resultsCompareBtn.onclick = () => {
+
+        resultsCompareBox.style.display =
+            resultsCompareBox.style.display === "none"
+                ? "block"
+                : "none";
+
+    };
+
+
+    /*
+     * Search athletes for CURRENT RESULTS comparison
+     */
+
+    resultsCompareSearch.oninput = async () => {
+
+        const query =
+            resultsCompareSearch.value.trim();
+
+        if (!query) {
+
+            resultsSearchResults.innerHTML = "";
+
+            return;
+        }
+
+
+        const response = await fetch(
+            `/search_athletes?q=${encodeURIComponent(query)}`
+        );
+
+        const athletes = await response.json();
+
+        resultsSearchResults.innerHTML = "";
+
+
+        athletes.forEach(athlete => {
+
+            const div =
+                document.createElement("div");
+
+            div.textContent =
+                athlete.name;
+
+            div.style.cursor =
+                "pointer";
+
+
+            div.onclick = () => {
+
+                loadResultsComparison(athlete.slug);
+
+                resultsCompareSearch.value =
+                    athlete.name;
+
+                resultsSearchResults.innerHTML = "";
+
+            };
+
+
+            resultsSearchResults.appendChild(div);
+
+        });
+
+    };
+
+
+    /*
+     * Compare CURRENT RESULTS only
+     */
+
+    async function loadResultsComparison(slug) {
+
+        const response =
+            await fetch(`/api/athlete/${slug}`);
+
+        const other =
+            await response.json();
+
+
+        const comparison =
+            document.getElementById(
+                "results-comparison"
+            );
+
+        const table =
+            document.getElementById(
+                "results-comparison-table"
+            );
+
+
+        comparison.style.display =
+            "block";
+
+        table.innerHTML = "";
+
+
+        /*
+         * Athlete header
+         */
+
+        table.innerHTML += `
+
+            <tr>
+                <th></th>
+                <th>${currentAthlete.name}</th>
+                <th>${other.name}</th>
+            </tr>
+
+            <tr>
+                <td>Country</td>
+                <td>${currentAthlete.country}</td>
+                <td>${other.country}</td>
+            </tr>
+
+            <tr>
+                <td>Age</td>
+                <td>${currentAthlete.age}</td>
+                <td>${other.age}</td>
+            </tr>
+
+        `;
+
+
+        /*
+         * Build event dictionaries
+         */
+
+        const currentEvents = {};
+        const otherEvents = {};
+
+
+        currentAthlete.events.forEach(event => {
+
+            currentEvents[event.event] =
+                event;
+
+        });
+
+
+        other.events.forEach(event => {
+
+            otherEvents[event.event] =
+                event;
+
+        });
+
+
+        /*
+         * Every event either athlete has
+         */
+
+        const allEvents = new Set([
+
+            ...Object.keys(currentEvents),
+            ...Object.keys(otherEvents)
+
+        ]);
+
+
+        /*
+         * Compare ONLY:
+         * PB
+         * SB
+         * World Rank
+         */
+
+        allEvents.forEach(eventName => {
+
+            const left =
+                currentEvents[eventName];
+
+            const right =
+                otherEvents[eventName];
+
+
+            table.innerHTML += `
+
+                <tr class="event-header">
+                    <th colspan="3">
+                        ${eventName}
+                    </th>
+                </tr>
+
+                <tr>
+                    <td>PB</td>
+                    <td>
+                        ${left ? left.pb : "-"}
+                    </td>
+                    <td>
+                        ${right ? right.pb : "-"}
+                    </td>
+                </tr>
+
+                <tr>
+                    <td>SB</td>
+                    <td>
+                        ${left ? left.sb : "-"}
+                    </td>
+                    <td>
+                        ${right ? right.sb : "-"}
+                    </td>
+                </tr>
+
+                <tr>
+                    <td>World Rank</td>
+                    <td>
+                        ${left
+                            ? "#" + left.world_rank
+                            : "-"
+                        }
+                    </td>
+                    <td>
+                        ${right
+                            ? "#" + right.world_rank
+                            : "-"
+                        }
+                    </td>
+                </tr>
+
+            `;
+
+        });
+
+    }
+
+
+
+    /* =====================================================
+       NERDSTATS COMPARISON
+    ====================================================== */
+
+    const nerdstatsCompareBtn =
+        document.getElementById(
+            "nerdstats-compare-btn"
+        );
+
+    const nerdstatsCompareBox =
+        document.getElementById(
+            "nerdstats-compare-box"
+        );
+
+    const nerdstatsCompareSearch =
+        document.getElementById(
+            "nerdstats-compare-search"
+        );
+
+    const nerdstatsSearchResults =
+        document.getElementById(
+            "nerdstats-search-results"
+        );
+
+
+    /*
+     * Open NERDSTATS comparison search
+     */
+
+    nerdstatsCompareBtn.onclick = () => {
+
+        nerdstatsCompareBox.style.display =
+            nerdstatsCompareBox.style.display === "none"
+                ? "block"
+                : "none";
+
+    };
+
+
+    /*
+     * Search athletes for NERDSTATS comparison
+     */
+
+    nerdstatsCompareSearch.oninput = async () => {
+
+        const query =
+            nerdstatsCompareSearch.value.trim();
+
+
+        if (!query) {
+
+            nerdstatsSearchResults.innerHTML = "";
+
+            return;
+        }
+
+
+        const response = await fetch(
+            `/search_athletes?q=${encodeURIComponent(query)}`
+        );
+
+        const athletes =
+            await response.json();
+
+        nerdstatsSearchResults.innerHTML = "";
+
+
+        athletes.forEach(athlete => {
+
+            const div =
+                document.createElement("div");
+
+            div.textContent =
+                athlete.name;
+
+            div.style.cursor =
+                "pointer";
+
+
+            div.onclick = () => {
+
+                loadNerdstatsComparison(
+                    athlete.slug
+                );
+
+                nerdstatsCompareSearch.value =
+                    athlete.name;
+
+                nerdstatsSearchResults.innerHTML =
+                    "";
+
+            };
+
+
+            nerdstatsSearchResults.appendChild(div);
+
+        });
+
+    };
+
+
+    /*
+     * Compare NERDSTATS only
+     */
+
+    async function loadNerdstatsComparison(slug) {
+
+        const response =
+            await fetch(`/api/athlete/${slug}`);
+
+        const other =
+            await response.json();
+
+
+        const comparison =
+            document.getElementById(
+                "nerdstats-comparison"
+            );
+
+        const table =
+            document.getElementById(
+                "nerdstats-comparison-table"
+            );
+
+
+        comparison.style.display =
+            "block";
+
+        table.innerHTML = "";
+
+
+        /*
+         * Athlete header
+         */
+
+        table.innerHTML += `
+
+            <tr>
+                <th></th>
+                <th>${currentAthlete.name}</th>
+                <th>${other.name}</th>
+            </tr>
+
+            <tr>
+                <td>Country</td>
+                <td>${currentAthlete.country}</td>
+                <td>${other.country}</td>
+            </tr>
+
+            <tr>
+                <td>Age</td>
+                <td>${currentAthlete.age}</td>
+                <td>${other.age}</td>
+            </tr>
+
+        `;
+
+
+        /*
+         * Build nerdstats dictionaries
+         */
+
+        const currentStats = {};
+        const otherStats = {};
+
+
+        currentAthlete.nerdstats.forEach(stat => {
+
+            currentStats[stat.event] =
+                stat;
+
+        });
+
+
+        other.nerdstats.forEach(stat => {
+
+            otherStats[stat.event] =
+                stat;
+
+        });
+
+
+        /*
+         * Every event either athlete has
+         */
+
+        const allEvents = new Set([
+
+            ...Object.keys(currentStats),
+            ...Object.keys(otherStats)
+
+        ]);
+
+
+        /*
+         * Compare ONLY nerdstats
+         */
+
+        allEvents.forEach(eventName => {
+
+            const left =
+                currentStats[eventName];
+
+            const right =
+                otherStats[eventName];
+
+
+            table.innerHTML += `
+
+                <tr class="event-header">
+                    <th colspan="3">
+                        ${eventName}
+                    </th>
+                </tr>
+
+                <tr>
+                    <td>Avg Place</td>
+                    <td>
+                        ${left
+                            ? "#" + left.avg_place
+                            : "-"
+                        }
+                    </td>
+                    <td>
+                        ${right
+                            ? "#" + right.avg_place
+                            : "-"
+                        }
+                    </td>
+                </tr>
+
+                <tr>
+                    <td>Avg Results Score</td>
+                    <td>
+                        ${left
+                            ? left.avg_result_score
+                            : "-"
+                        }
+                    </td>
+                    <td>
+                        ${right
+                            ? right.avg_result_score
+                            : "-"
+                        }
+                    </td>
+                </tr>
+
+                <tr>
+                    <td>Variance in Place</td>
+                    <td>
+                        ${left
+                            ? left.var_place
+                            : "-"
+                        }
+                    </td>
+                    <td>
+                        ${right
+                            ? right.var_place
+                            : "-"
+                        }
+                    </td>
+                </tr>
+
+                <tr>
+                    <td>Variance in Results Score</td>
+                    <td>
+                        ${left
+                            ? left.var_resultscore
+                            : "-"
+                        }
+                    </td>
+                    <td>
+                        ${right
+                            ? right.var_resultscore
+                            : "-"
+                        }
+                    </td>
+                </tr>
+
+                <tr>
+                    <td>Predicted Next Mark</td>
+                    <td>
+                        ${left
+                            ? left.pred_mark
+                            : "-"
+                        }
+                    </td>
+                    <td>
+                        ${right
+                            ? right.pred_mark
+                            : "-"
+                        }
+                    </td>
+                </tr>
+
+                <tr>
+                    <td>Predicted Next Place</td>
+                    <td>
+                        ${left
+                            ? "#" + left.pred_place
+                            : "-"
+                        }
+                    </td>
+                    <td>
+                        ${right
+                            ? "#" + right.pred_place
+                            : "-"
+                        }
+                    </td>
+                </tr>
+
+                <tr>
+                    <td>Predicted Next Results Score</td>
+                    <td>
+                        ${left
+                            ? left.predict_rs
+                            : "-"
+                        }
+                    </td>
+                    <td>
+                        ${right
+                            ? right.predict_rs
+                            : "-"
+                        }
+                    </td>
+                </tr>
+
+            `;
+
+        });
+
+    }
+
+</script>
+
+</body>
+</html>
